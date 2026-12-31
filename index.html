@@ -9,10 +9,11 @@
 [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden;background:#3f93dc;
   font-family:"Amazon Ember",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
-body{--fg:#ffd400;--fg2:#f0c23a;--rain:#0a5fd0;--sun:#1fad43;--line:rgba(0,0,0,.2);--sh:0 2px 7px rgba(0,0,0,.6)}
-body.time-night{--fg:#ffe12b;--fg2:#f2d468;--rain:#6cc0ff;--sun:#53d873;--line:rgba(255,255,255,.22);--sh:0 2px 10px rgba(0,0,0,.65)}
+body{--fg:#ffffff;--fg2:rgba(255,255,255,.86);--rain:#1ec8ff;--sun:#2ee06a;--line:rgba(255,255,255,.4);--sh:0 3px 10px rgba(0,0,0,.7)}
+body.time-night{--fg:#ffffff;--fg2:rgba(255,255,255,.82);--rain:#5fd6ff;--sun:#4ae27d;--line:rgba(255,255,255,.3);--sh:0 3px 12px rgba(0,0,0,.8)}
 
 #bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:#3f93dc;transition:background .8s}
+#bg::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.34),rgba(0,0,0,.08) 42%,rgba(0,0,0,.5))}
 body.time-day.wx-clear  #bg{background:linear-gradient(180deg,#3f93dc,#8fc4ef 70%,#c7e6fa)}
 body.time-day.wx-clouds #bg{background:linear-gradient(180deg,#6ea6ce,#a9cbe2 70%,#d4e2ec)}
 body.time-day.wx-rain   #bg{background:linear-gradient(180deg,#566571,#8496a2 80%,#9fb0ba)}
@@ -25,10 +26,10 @@ body.time-night.wx-rain #bg{background:linear-gradient(180deg,#0a0f16,#1b2731 80
 #face{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:3vh 4vw 4vh;
   color:var(--fg);text-shadow:var(--sh)}
 #clock{flex:1;display:flex;align-items:center;justify-content:center;line-height:.8;white-space:nowrap}
-#time{font-size:min(33vw,62vh);font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+#time{font-size:min(33vw,62vh);font-weight:600;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 #ampm{font-size:min(6vw,11vh);font-weight:500;margin-left:2vw;align-self:center;color:var(--fg2)}
-#date{text-align:center;font-size:min(4.7vw,9.5vh);line-height:1.2;margin-bottom:3vh;color:#ffd21a}
-body.time-night #date{color:#ffe14d}
+#date{text-align:center;font-size:min(4.7vw,9.5vh);line-height:1.2;margin-bottom:3vh;color:#fff}
+body.time-night #date{color:#fff}
 #weather{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--line);padding-top:2.5vh;
   font-size:min(3.4vw,6.8vh);line-height:1.2;color:var(--fg2);white-space:nowrap}
 #weather b{font-size:min(5.6vw,11vh);font-weight:500;color:var(--fg);font-variant-numeric:tabular-nums;margin-right:.15em}
