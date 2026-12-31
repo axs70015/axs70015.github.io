@@ -31,7 +31,7 @@ body.time-night.wx-rain #bg{background:linear-gradient(180deg,#0a0f16,#1b2731 80
 #weather{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--line);padding-top:2.5vh;
   font-size:min(3.4vw,6.8vh);line-height:1.2;color:var(--fg2);white-space:nowrap}
 #weather b{font-size:min(5.6vw,11vh);font-weight:500;color:var(--fg);font-variant-numeric:tabular-nums;margin-right:.15em}
-#weather .rain b{color:var(--rain)}
+#weather .pop b{color:var(--rain)}
 #sun{display:flex;justify-content:center;gap:7vw;margin-top:1.8vh;font-size:min(3.4vw,6.8vh);line-height:1.2;color:var(--fg2);white-space:nowrap}
 #sun b{font-weight:500;color:var(--sun);font-variant-numeric:tabular-nums;margin-left:.2em}
 #note{position:fixed;z-index:2;top:1.5vh;left:0;right:0;text-align:center;font-size:max(14px,2.6vh);color:var(--fg2);text-shadow:var(--sh)}
@@ -90,7 +90,7 @@ body.wx-fog .fog{display:block}
   <div id="weather">
     <span><b id="now">--</b> <span id="sky">now</span></span>
     <span><b id="high">--</b> high</span>
-    <span class="rain"><b id="rain">--</b> rain</span>
+    <span class="pop"><b id="rain">--</b> rain</span>
   </div>
   <div id="sun"><span>Sunrise<b id="rise">--</b></span><span>Sunset<b id="set">--</b></span></div>
 </main>
