@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Clock</title>
+<style>
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;background:#140d02;color:#ffb347;overflow:hidden;
+  font-family:"Amazon Ember",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+#face{height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:3vh 4vw 4vh}
+#clock{flex:1;display:flex;align-items:center;justify-content:center;line-height:.8;white-space:nowrap}
+#time{font-size:min(33vw,62vh);font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+#ampm{font-size:min(6vw,11vh);font-weight:500;margin-left:2vw;align-self:center;color:#9c6f2e}
+#date{text-align:center;font-size:min(4.7vw,9.5vh);line-height:1.2;margin-bottom:3vh}
+#weather{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid #3a2a0e;padding-top:2.5vh;
+  font-size:min(3.4vw,6.8vh);line-height:1.2;color:#9c6f2e;white-space:nowrap}
+#weather b{font-size:min(5.6vw,11vh);font-weight:500;color:#ffb347;font-variant-numeric:tabular-nums;margin-right:.15em}
+#weather .rain b{color:#ffd98a}
+#sun{display:flex;justify-content:center;gap:7vw;margin-top:1.8vh;font-size:min(3.4vw,6.8vh);line-height:1.2;color:#9c6f2e;white-space:nowrap}
+#sun b{font-weight:500;color:#ff8c42;font-variant-numeric:tabular-nums;margin-left:.2em}
+#note{position:fixed;top:1.5vh;left:0;right:0;text-align:center;font-size:max(14px,2.6vh);color:#9c6f2e}
+#setup{position:fixed;inset:0;background:#140d02;padding:5vh 6vw;overflow:auto;font-size:22px}
+#setup h1{font-size:30px;font-weight:500;margin-bottom:16px}
+#setup form{display:flex;gap:12px}
+#setup input,#setup button{font:inherit;color:inherit;background:#1d1a16;border:2px solid #5a5348;border-radius:8px;padding:12px 16px;min-height:52px}
+#setup input{flex:1;min-width:0}
+#setup button:focus,#setup input:focus{outline:3px solid #ffd98a}
+#results button{display:block;width:100%;text-align:left;margin-top:10px}
+#msg{margin-top:14px;color:#9c6f2e}
+#keep{position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+</style>
+</head>
+<body>
+<main id="face">
+  <div id="clock"><span id="time"></span><span id="ampm"></span></div>
+  <div id="date"></div>
+  <div id="weather">
+    <span><b id="now">--</b> <span id="sky">now</span></span>
+    <span><b id="high">--</b> high</span>
+    <span class="rain"><b id="rain">--</b> rain</span>
+  </div>
+  <div id="sun"><span>Sunrise<b id="rise">--</b></span><span>Sunset<b id="set">--</b></span></div>
+</main>
+<div id="note" role="status"></div>
+<section id="setup" hidden>
+  <h1>Where should the weather be for?</h1>
+  <form id="find"><input id="q" aria-label="City or ZIP code" placeholder="City or ZIP code" autocomplete="off" required><button>Search</button></form>
+  <div id="results"></div><p id="msg"></p>
+</section>
+<video id="keep" muted loop playsinline></video>
+<script>
+var $=function(i){return document.getElementById(i)};
+var SKY={0:"clear",1:"mostly clear",2:"partly cloudy",3:"cloudy",45:"fog",48:"icy fog",51:"light drizzle",53:"drizzle",55:"heavy drizzle",
+56:"icy drizzle",57:"icy drizzle",61:"light rain",63:"rain",65:"heavy rain",66:"icy rain",67:"icy rain",71:"light snow",73:"snow",75:"heavy snow",
+77:"snow grains",80:"showers",81:"showers",82:"heavy showers",85:"snow showers",86:"snow showers",95:"storms",96:"storms, hail",99:"storms, hail"};
+var place=null,last=0,failed=false;
+try{place=JSON.parse(localStorage.getItem("place"))}catch(e){}
+if(!place)place={lat:28.15112,lon:-82.46148,unit:"fahrenheit"};
+
+function tick(){
+  var d=new Date(),h=d.getHours(),m=d.getMinutes();
+  $("time").textContent=(h%12||12)+":"+(m<10?"0":"")+m;
+  $("ampm").textContent=h<12?"AM":"PM";
+  $("date").textContent=d.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"});
+  if(last&&Date.now()-last>36e5)$("note").textContent="Weather last updated "+new Date(last).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+  else $("note").textContent=failed&&!last?"Can't reach the weather service. Retrying.":"";
+  setTimeout(tick,1000-Date.now()%1000);
+}
+function get(u){
+  var c=new AbortController(),t=setTimeout(function(){c.abort()},15000);
+  return fetch(u,{signal:c.signal}).then(function(r){if(!r.ok)throw Error(r.status);return r.json()}).finally(function(){clearTimeout(t)});
+}
+// "2026-12-31T07:18" is already local to the chosen city
+function clock12(t){var a=t.slice(11,16).split(":"),h=+a[0];return (h%12||12)+":"+a[1]+(h<12?" AM":" PM")}
+var timer;
+function weather(){
+  clearTimeout(timer);
+  if(!place)return;
+  get("https://api.open-meteo.com/v1/forecast?latitude="+place.lat+"&longitude="+place.lon+
+    "&current=temperature_2m,weather_code&daily=temperature_2m_max,precipitation_probability_max,sunrise,sunset&forecast_days=1&timezone=auto&temperature_unit="+place.unit)
+  .then(function(w){
+    var p=w.daily.precipitation_probability_max[0],deg=place.unit==="celsius"?"°C":"°F";
+    $("now").textContent=Math.round(w.current.temperature_2m)+deg;
+    $("sky").textContent=SKY[w.current.weather_code]||"now";
+    $("high").textContent=Math.round(w.daily.temperature_2m_max[0])+deg;
+    $("rain").textContent=p==null?"--":p+"%";
+    $("rise").textContent=clock12(w.daily.sunrise[0]);
+    $("set").textContent=clock12(w.daily.sunset[0]);
+    last=Date.now();failed=false;timer=setTimeout(weather,6e5);
+  }).catch(function(){failed=true;timer=setTimeout(weather,6e4)});
+}
+$("find").onsubmit=function(e){
+  e.preventDefault();$("results").textContent="";$("msg").textContent="Searching…";
+  get("https://geocoding-api.open-meteo.com/v1/search?count=5&name="+encodeURIComponent($("q").value.trim())).then(function(r){
+    var list=r.results||[];
+    $("msg").textContent=list.length?"":"No match. Try just the city name, without the state.";
+    list.forEach(function(c){
+      var b=document.createElement("button");
+      b.textContent=[c.name,c.admin1,c.country].filter(Boolean).join(", ");
+      b.onclick=function(){
+        place={lat:c.latitude,lon:c.longitude,unit:c.country_code==="US"?"fahrenheit":"celsius"};
+        try{localStorage.setItem("place",JSON.stringify(place))}catch(e){}
+        $("setup").hidden=true;last=0;weather();awake();full();
+      };
+      $("results").appendChild(b);
+    });
+  }).catch(function(){$("msg").textContent="Search failed. Check the wifi and try again."});
+};
+// Silent moving video: helps stop the Echo returning to its home screen.
+function awake(){
+  var v=$("keep");
+  try{
+    if(!v.srcObject){
+      var c=document.createElement("canvas");c.width=c.height=16;var x=c.getContext("2d"),n=0;
+      setInterval(function(){x.fillStyle=(n=!n)?"#000":"#010101";x.fillRect(0,0,16,16)},500);
+      v.srcObject=c.captureStream(2);
+    }
+    var p=v.play();if(p)p.catch(function(){});
+  }catch(e){}
+}
+function full(){
+  if(!document.fullscreenElement&&document.documentElement.requestFullscreen)
+    document.documentElement.requestFullscreen().catch(function(){});
+}
+$("face").onclick=function(){full();awake()};
+var hold;
+$("face").addEventListener("pointerdown",function(){hold=setTimeout(function(){$("setup").hidden=false},1500)});
+["pointerup","pointercancel","pointerleave"].forEach(function(n){$("face").addEventListener(n,function(){clearTimeout(hold)})});
+document.addEventListener("contextmenu",function(e){e.preventDefault()});
+document.addEventListener("visibilitychange",function(){if(!document.hidden){awake();weather()}});
+tick();awake();place?weather():$("setup").hidden=false;
+</script>
+</body>
+</html>
