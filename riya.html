@@ -61,7 +61,7 @@
   .hcell.now{border-color:rgba(255,120,190,.65);box-shadow:0 0 16px rgba(255,90,168,.3)}
   .hcell.now .hh{color:#ffc4e4;font-weight:700}
 
-  .main{display:grid;grid-template-columns:1fr;gap:1.8vw;min-height:0}
+  .main{display:grid;grid-template-columns:0.82fr 1.18fr;gap:1.8vw;min-height:0}
 
   .toprow{display:flex;align-items:center;justify-content:space-between;gap:1.5vw}
   .hitop{display:flex;flex-direction:column;gap:.35vh;min-width:0}
@@ -245,7 +245,7 @@
     --tile:linear-gradient(180deg,rgba(130,220,255,.10),rgba(255,255,255,.02));--tileborder:rgba(140,220,255,.18);
     --page:radial-gradient(1100px 700px at 82% -10%, rgba(20,160,180,.38), transparent 58%),radial-gradient(950px 620px at 4% 112%, rgba(30,90,200,.34), transparent 55%),linear-gradient(160deg,#07243a 0%,#04121f 60%,#020a12 100%);
     --aura:radial-gradient(40% 40% at 25% 30%, rgba(30,200,210,.22), transparent 70%),radial-gradient(44% 44% at 78% 70%, rgba(40,120,255,.20), transparent 70%)}
-  body[data-theme="ocean"] .main{grid-template-columns:1fr}
+  body[data-theme="ocean"] .main{grid-template-columns:0.82fr 1.18fr}
 
   body[data-theme="sunset"]{--grad:linear-gradient(120deg,#ff7a59,#ffb347);--ink:#ffc9a3;--ink2:#ffd9a8;--radius:26px;
     --font:"Georgia","Times New Roman",serif;
@@ -306,6 +306,38 @@
   </header>
 
   <div class="main">
+    <div class="tile room">
+      <div class="hd"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/></svg>My Room</div>
+      <div class="rows">
+        <div class="row">
+          <div class="l"><span>💡</span> Light</div>
+          <div class="sw" id="lightSw" role="switch" aria-checked="false" tabindex="0" aria-label="Light on or off"></div>
+        </div>
+        <div class="row">
+          <div class="l">Brightness</div>
+          <div class="fanseg" id="brseg" role="group" aria-label="Brightness">
+            <button class="fb" data-b="20">Low</button>
+            <button class="fb" data-b="50">Med</button>
+            <button class="fb" data-b="90">Bright</button>
+          </div>
+        </div>
+        <div class="row">
+          <div class="l"><span>🌀</span> Fan</div>
+          <div class="sw" id="fanSw" role="switch" aria-checked="false" tabindex="0" aria-label="Fan on or off"></div>
+        </div>
+        <div class="row">
+          <div class="l">Speed</div>
+          <div class="fanseg" id="fanspeed" role="group" aria-label="Fan speed">
+            <button class="fb" data-s="1">1</button>
+            <button class="fb" data-s="2">2</button>
+            <button class="fb" data-s="3">3</button>
+            <button class="fb" data-s="4">4</button>
+            <button class="fb" data-s="5">5</button>
+            <button class="fb" data-s="6">6</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="tile school">
       <div class="hd"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg>School</div>
       <div class="schoolgrid">
@@ -464,10 +496,7 @@
     g.gain.linearRampToValueAtTime(0,audio.currentTime+dur); o.start(); o.stop(audio.currentTime+dur+.03); }
   function melody(){ var seq=MELODIES[wakeSound]||MELODIES["Pop"]; note(seq[melodyIdx%seq.length],.5); melodyIdx++; }
 
-  function wakeRoom(){
-    document.querySelectorAll('.room .sw').forEach(function(sw){ sw.classList.add('on'); sw.setAttribute('aria-checked','true'); });
-    setFan(2);
-  }
+  function wakeRoom(){ if(typeof setLight==='function') setLight(true); }
   function ringOn(msg){
     var m=msg||'Good morning!';
     if(wakeSound!=='beep') m+='  ·  ♫ '+wakeSound;
@@ -728,7 +757,57 @@
   document.getElementById('thdone').addEventListener('click',function(){document.getElementById('themepick').classList.remove('show');});
   document.getElementById('themepick').addEventListener('click',function(e){if(e.target===this)this.classList.remove('show');});
 
+  // ---- Real device control (My Room) via Cloudflare Worker -> Tuya ----
+  var WORKER='https://riya-tuya.nameless-scene-7c8b.workers.dev';
+  var PKEY='panel-805b8c042e6b54b86f62';
+  function dev(code,value){
+    return fetch(WORKER+'/cmd?code='+encodeURIComponent(code)+'&value='+encodeURIComponent(value)+'&key='+PKEY)
+      .then(function(r){return r.json();}).catch(function(e){return {ok:false,error:String(e)};});
+  }
+  function setLight(on){
+    var sw=document.getElementById('lightSw'); if(sw){sw.classList.toggle('on',on);sw.setAttribute('aria-checked',on);}
+    if(on){ dev('switch_led',true).then(function(){dev('bright_value',80);}); }
+    else { dev('switch_led',false); }
+  }
+  function setBright(v){
+    document.querySelectorAll('#brseg .fb').forEach(function(b){b.classList.toggle('on',+b.dataset.b===v);});
+    var lsw=document.getElementById('lightSw'); if(lsw){lsw.classList.add('on');lsw.setAttribute('aria-checked','true');}
+    dev('switch_led',true).then(function(){dev('bright_value',v);});
+  }
+  function setFanOn(on){
+    var sw=document.getElementById('fanSw'); if(sw){sw.classList.toggle('on',on);sw.setAttribute('aria-checked',on);}
+    dev('fan_switch',on);
+  }
+  function setFanSpeed(n){
+    document.querySelectorAll('#fanspeed .fb').forEach(function(b){b.classList.toggle('on',+b.dataset.s===n);});
+    var fsw=document.getElementById('fanSw'); if(fsw){fsw.classList.add('on');fsw.setAttribute('aria-checked','true');}
+    dev('fan_switch',true).then(function(){dev('fan_speed',n);});
+  }
+  function refreshDevState(){
+    fetch(WORKER+'/status?key='+PKEY).then(function(r){return r.json();}).then(function(d){
+      if(!d||!d.result)return; var m={}; d.result.forEach(function(x){m[x.code]=x.value;});
+      var lsw=document.getElementById('lightSw'); if(lsw){lsw.classList.toggle('on',!!m.switch_led);lsw.setAttribute('aria-checked',!!m.switch_led);}
+      var fsw=document.getElementById('fanSw'); if(fsw){fsw.classList.toggle('on',!!m.fan_switch);fsw.setAttribute('aria-checked',!!m.fan_switch);}
+      if(m.fan_speed){document.querySelectorAll('#fanspeed .fb').forEach(function(b){b.classList.toggle('on',+b.dataset.s===m.fan_speed);});}
+    }).catch(function(e){});
+  }
+  (function(){
+    var lsw=document.getElementById('lightSw');
+    if(lsw){
+      lsw.addEventListener('click',function(){setLight(!lsw.classList.contains('on'));});
+      lsw.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setLight(!lsw.classList.contains('on'));}});
+    }
+    var fsw=document.getElementById('fanSw');
+    if(fsw){
+      fsw.addEventListener('click',function(){setFanOn(!fsw.classList.contains('on'));});
+      fsw.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setFanOn(!fsw.classList.contains('on'));}});
+    }
+    document.querySelectorAll('#brseg .fb').forEach(function(b){b.addEventListener('click',function(){setBright(+b.dataset.b);});});
+    document.querySelectorAll('#fanspeed .fb').forEach(function(b){b.addEventListener('click',function(){setFanSpeed(+b.dataset.s);});});
+  })();
+
   tick(); setInterval(tick,1000); paintAlarm(); renderSchool(); renderWx();
+  refreshDevState(); setInterval(refreshDevState, 30*1000);
   fetchWeather(); setInterval(fetchWeather, 15*60*1000);
   try{var cc=localStorage.getItem('riyaCalICS'); if(cc)applyCalendar(cc);}catch(e){}
   fetchCalendar(); setInterval(fetchCalendar, 6*60*60*1000);
