@@ -336,6 +336,14 @@
             <button class="fb" data-s="6">6</button>
           </div>
         </div>
+        <div class="row">
+          <div class="l"><span>🎵</span> Music</div>
+          <div class="fanseg" id="music" role="group" aria-label="Play music on Echo">
+            <button class="fb" data-m="pop">Pop</button>
+            <button class="fb" data-m="bolly">Bolly</button>
+            <button class="fb" data-m="news">News</button>
+          </div>
+        </div>
       </div>
     </div>
     <div class="tile school">
@@ -791,6 +799,10 @@
       if(m.fan_speed){document.querySelectorAll('#fanspeed .fb').forEach(function(b){b.classList.toggle('on',+b.dataset.s===m.fan_speed);});}
     }).catch(function(e){});
   }
+  function playMusic(name,btn){
+    if(btn){btn.classList.add('on'); setTimeout(function(){btn.classList.remove('on');},1400);}
+    fetch(WORKER+'/music?name='+encodeURIComponent(name)+'&key='+PKEY).catch(function(e){});
+  }
   (function(){
     var lsw=document.getElementById('lightSw');
     if(lsw){
@@ -804,6 +816,7 @@
     }
     document.querySelectorAll('#brseg .fb').forEach(function(b){b.addEventListener('click',function(){setBright(+b.dataset.b);});});
     document.querySelectorAll('#fanspeed .fb').forEach(function(b){b.addEventListener('click',function(){setFanSpeed(+b.dataset.s);});});
+    document.querySelectorAll('#music .fb').forEach(function(b){b.addEventListener('click',function(){playMusic(b.dataset.m,b);});});
   })();
 
   tick(); setInterval(tick,1000); paintAlarm(); renderSchool(); renderWx();
