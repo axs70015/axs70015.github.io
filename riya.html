@@ -597,6 +597,66 @@
     });
   }
 
+  // ---- Live school calendar (Sunlake iCal via CORS proxy, cached, mock fallback) ----
+  function parseICS(text){
+    text=text.replace(/\r\n[ \t]/g,'').replace(/\n[ \t]/g,'');
+    var lines=text.split(/\r?\n/), out=[], cur=null;
+    for(var i=0;i<lines.length;i++){
+      var ln=lines[i];
+      if(ln==='BEGIN:VEVENT'){cur={};}
+      else if(ln==='END:VEVENT'){ if(cur&&cur.start)out.push(cur); cur=null; }
+      else if(cur){
+        if(ln.indexOf('DTSTART')===0){ var m=ln.match(/(\d{8})/); if(m)cur.start=m[1]; }
+        else if(ln.indexOf('DTEND')===0){ var m2=ln.match(/(\d{8})/); if(m2)cur.end=m2[1]; }
+        else if(ln.indexOf('SUMMARY')===0){ cur.sum=ln.replace(/^SUMMARY[^:]*:/,'').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\n/gi,' ').trim(); }
+      }
+    }
+    return out;
+  }
+  function ymd(s){return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8);}
+  function eachDay(startYmd,endYmd,cb){ // endYmd exclusive; if missing, one day
+    var p=startYmd, d=new Date(+p.slice(0,4),+p.slice(4,6)-1,+p.slice(6,8));
+    var end=endYmd?new Date(+endYmd.slice(0,4),+endYmd.slice(4,6)-1,+endYmd.slice(6,8)):new Date(d.getTime()+86400000);
+    var guard=0;
+    while(d<end && guard++<400){ cb(isoOf(d)); d=new Date(d.getTime()+86400000); }
+  }
+  function applyCalendar(text){
+    var evs=parseICS(text); if(!evs.length)return;
+    var offRe=/no school|non-student|winter break|spring break|fall break|thanksgiving|labor day|memorial day|mlk|presidents day|teacher (planning|work ?day|duty|pre-?planning|in-?service)|no students/i;
+    var mineRe=/7th|8th|grades? ?6-8|6-8|middle school|sweetheart dance/i;
+    var otherGradeRe=/^(kindergarten|k-?2|k-?3|1st|2nd|3rd|4th|5th|first |second |third |fourth |fifth )|grades? ?(k-?2|k-?3|3-5|4-6|4-5)|^elementary/i;
+    var sportRe=/\b(game|basketball|soccer|volleyball|baseball|softball|cheer|track|tennis|golf|wrestling|lacrosse)\b/i;
+    var relRe=/no school|non-student|break|report card|picture|dance|spirit night|book fair|grades? ?6-8|6-8|7th|8th|middle school|exam|conference|field day|talent show|holiday shop|discovery night|spirit week|field trip|fun run|pep rally|graduation|awards|honor|fundraiser/i;
+    var ab={}, nos={}, up=[], today=isoOf(new Date());
+    evs.forEach(function(e){
+      var s=e.sum||''; if(!s)return;
+      if(/^[AB] Day$/.test(s)){ ab[ymd(e.start)]=s.charAt(0); return; }
+      if(offRe.test(s)){ var label=s.replace(/ *[-\u2013:].*$/,'').trim()||s; eachDay(ymd(e.start), e.end?ymd(e.end):null, function(iso){nos[iso]=label;}); }
+    });
+    evs.forEach(function(e){
+      var s=e.sum||''; if(!s)return; var iso=ymd(e.start);
+      if(iso<today)return;
+      if(/^[AB] Day$/.test(s))return;
+      if(sportRe.test(s))return;
+      if(otherGradeRe.test(s)&&!mineRe.test(s))return;
+      var isOff=offRe.test(s);
+      if(!isOff&&!relRe.test(s))return;
+      up.push({d:iso,t:s,k:isOff?'off':(mineRe.test(s)?'mine':'')});
+    });
+    var seen={}; up=up.filter(function(x){var k=x.d+'|'+x.t; if(seen[k])return false; seen[k]=1; return true;});
+    up.sort(function(a,b){return a.d<b.d?-1:(a.d>b.d?1:0);});
+    if(Object.keys(ab).length)AB=ab;
+    for(var k in nos)NOSCHOOL[k]=nos[k];
+    if(up.length)UP=up;
+    renderSchool();
+  }
+  function fetchCalendar(){
+    // Same-origin snapshot of the Sunlake feed, refreshed by a scheduled job in the repo (no CORS, no proxy).
+    fetch('calendar.ics?t='+Date.now()).then(function(r){return r.text();}).then(function(t){
+      if(t&&t.indexOf('BEGIN:VCALENDAR')>=0){ try{localStorage.setItem('riyaCalICS',t);}catch(e){} applyCalendar(t); }
+    }).catch(function(e){});
+  }
+
   var lastHr=-1;
   var RAIN={14:25,15:55,16:80,17:70,18:35};
   var WX=null; // live weather when loaded (else mock below)
@@ -687,6 +747,8 @@
 
   tick(); setInterval(tick,1000); paintAlarm(); renderSchool(); renderWx();
   fetchWeather(); setInterval(fetchWeather, 15*60*1000);
+  try{var cc=localStorage.getItem('riyaCalICS'); if(cc)applyCalendar(cc);}catch(e){}
+  fetchCalendar(); setInterval(fetchCalendar, 6*60*60*1000);
 </script>
 </body>
 </html>
