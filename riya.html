@@ -61,7 +61,7 @@
   .hcell.now{border-color:rgba(255,120,190,.65);box-shadow:0 0 16px rgba(255,90,168,.3)}
   .hcell.now .hh{color:#ffc4e4;font-weight:700}
 
-  .main{display:grid;grid-template-columns:0.9fr 1.3fr;gap:1.8vw;min-height:0}
+  .main{display:grid;grid-template-columns:1fr;gap:1.8vw;min-height:0}
 
   .toprow{display:flex;align-items:center;justify-content:space-between;gap:1.5vw}
   .hitop{display:flex;flex-direction:column;gap:.35vh;min-width:0}
@@ -163,6 +163,9 @@
   .school .abbig .day.none{font-size:4.2vh}
   .school .absub{font-size:2.2vh;color:rgba(255,255,255,.64);font-weight:500}
   .school .absub b{color:#c9a7ff}
+  .school .schoolgrid{display:grid;grid-template-columns:auto 1fr;column-gap:4vw;align-items:center;margin:auto 0}
+  .school .dayblock{min-width:0}
+  .school .schoolgrid .up{margin-top:0}
   .school .up{margin-top:2.4vh;display:flex;flex-direction:column;gap:1.3vh;padding-top:0}
   .school .uph{font-size:1.8vh;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.48);font-weight:600}
   .school .ev{display:flex;gap:.9vw;align-items:baseline;font-size:2.3vh}
@@ -242,7 +245,7 @@
     --tile:linear-gradient(180deg,rgba(130,220,255,.10),rgba(255,255,255,.02));--tileborder:rgba(140,220,255,.18);
     --page:radial-gradient(1100px 700px at 82% -10%, rgba(20,160,180,.38), transparent 58%),radial-gradient(950px 620px at 4% 112%, rgba(30,90,200,.34), transparent 55%),linear-gradient(160deg,#07243a 0%,#04121f 60%,#020a12 100%);
     --aura:radial-gradient(40% 40% at 25% 30%, rgba(30,200,210,.22), transparent 70%),radial-gradient(44% 44% at 78% 70%, rgba(40,120,255,.20), transparent 70%)}
-  body[data-theme="ocean"] .main{grid-template-columns:1fr 1fr}
+  body[data-theme="ocean"] .main{grid-template-columns:1fr}
 
   body[data-theme="sunset"]{--grad:linear-gradient(120deg,#ff7a59,#ffb347);--ink:#ffc9a3;--ink2:#ffd9a8;--radius:26px;
     --font:"Georgia","Times New Roman",serif;
@@ -303,23 +306,17 @@
   </header>
 
   <div class="main">
-    <div class="tile room">
-      <div class="hd"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v9h14v-9"/></svg>My room</div>
-      <div class="rows">
-        <div class="row"><span class="l">Ceiling light</span><div class="sw on" role="switch" aria-checked="true" tabindex="0" aria-label="Ceiling light"></div></div>
-        <div class="row"><span class="l"><button class="led" id="led" aria-label="LED colour"></button>LED strip</span><div class="echo"><select id="ledsel" aria-label="LED colour"><option value="#ff5aa8">Pink</option><option value="#b45cff">Purple</option><option value="#ffc27a">Warm white</option><option value="#5de0ff">Blue</option><option value="#3df2a0">Green</option><option value="#ff4d6d">Red</option><option value="#ffd93d">Yellow</option><option value="rainbow">Rainbow 🌈</option></select><div class="sw on" role="switch" aria-checked="true" tabindex="0" aria-label="LED strip"></div></div></div>
-        <div class="row"><span class="l">Fan</span><div class="fanseg" id="fanseg" role="group" aria-label="Fan speed"><button class="fb on" data-v="0">Off</button><button class="fb" data-v="1">1</button><button class="fb" data-v="2">2</button><button class="fb" data-v="3">3</button><button class="fb" data-v="4">4</button><button class="fb" data-v="5">5</button><button class="fb" data-v="6">6</button></div></div>
-        <div class="row"><span class="l">Echo</span><div class="echo"><select id="genre" aria-label="Music genre"><option>Pop</option><option>Bollywood</option><option>Lo-fi</option><option>Classical</option><option>Disney</option></select><button class="play" id="play" aria-label="Play music">▶</button></div></div>
-      </div>
-    </div>
-
     <div class="tile school">
       <div class="hd"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg>School</div>
-      <div class="abbig"><span class="day" id="abday">B Day</span></div>
-      <div class="absub" id="absub">Today</div>
-      <div class="up">
-        <div class="uph">Coming up</div>
-        <div id="uplist"></div>
+      <div class="schoolgrid">
+        <div class="dayblock">
+          <div class="abbig"><span class="day" id="abday">B Day</span></div>
+          <div class="absub" id="absub">Today</div>
+        </div>
+        <div class="up">
+          <div class="uph">Coming up</div>
+          <div id="uplist"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -503,26 +500,6 @@
   document.getElementById('lsw').addEventListener('click',function(){lightsOn=!lightsOn;paintAlarm();});
   document.getElementById('lsw').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();lightsOn=!lightsOn;paintAlarm();}});
   document.getElementById('wakesel').addEventListener('change',function(){ensureAudio();wakeSound=this.value;});
-
-  document.querySelectorAll('.room .sw').forEach(function(sw){
-    function t(){var on=sw.classList.toggle('on'); sw.setAttribute('aria-checked',on);}
-    sw.addEventListener('click',t);
-    sw.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();t();}});
-  });
-
-  var led=document.getElementById('led'), ledsel=document.getElementById('ledsel');
-  function paintLed(){var v=ledsel.value;
-    if(v==='rainbow'){led.style.background='conic-gradient(from 0deg,#ff5aa8,#ffd93d,#3df2a0,#5de0ff,#b45cff,#ff5aa8)';led.style.color='#ff9ecf';}
-    else{led.style.background=v;led.style.color=v;}}
-  paintLed(); ledsel.addEventListener('change',paintLed);
-
-  function setFan(v){ document.querySelectorAll('#fanseg .fb').forEach(function(b){var on=(+b.dataset.v===v);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);}); }
-  document.querySelectorAll('#fanseg .fb').forEach(function(b){ b.addEventListener('click',function(){setFan(+b.dataset.v);}); });
-  setFan(0);
-
-  function showToast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(showToast._t);showToast._t=setTimeout(function(){t.classList.remove('show');},2600);}
-  var play=document.getElementById('play'), genre=document.getElementById('genre');
-  play.addEventListener('click',function(){ensureAudio(); showToast('\u266A Playing '+genre.value+' on Echo');});
 
   var voice=document.getElementById('voice'), vtext=document.getElementById('vtext'),
       vstatus=document.getElementById('vstatus'), mic=document.getElementById('mic'), vchat=document.getElementById('vchat');
