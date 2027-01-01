@@ -599,24 +599,70 @@
 
   var lastHr=-1;
   var RAIN={14:25,15:55,16:80,17:70,18:35};
+  var WX=null; // live weather when loaded (else mock below)
   function hLab(H){return (H%12||12)+(H>=12?'p':'a');}
   function hFull(H){return (H%12||12)+' '+(H>=12?'PM':'AM');}
+  function wcText(c){
+    if(c===0)return'Clear';if(c===1)return'Mostly sunny';if(c===2)return'Partly cloudy';if(c===3)return'Cloudy';
+    if(c===45||c===48)return'Fog';if(c>=51&&c<=57)return'Drizzle';if(c>=61&&c<=67)return'Rain';
+    if(c>=71&&c<=77)return'Snow';if(c>=80&&c<=82)return'Rain showers';if(c>=85&&c<=86)return'Snow showers';
+    if(c>=95)return'Thunderstorm';return'—';
+  }
+  function wcIcon(c,H){
+    var night=(H>=19||H<=6);
+    if(c===0||c===1)return night?'🌙':(c===0?'☀':'🌤');
+    if(c===2)return night?'☁':'⛅'; if(c===3)return'☁';
+    if(c===45||c===48)return'🌫'; if(c>=51&&c<=57)return'🌦'; if(c>=61&&c<=67)return'🌧';
+    if(c>=71&&c<=77)return'🌨'; if(c>=80&&c<=82)return'🌧'; if(c>=85&&c<=86)return'🌨';
+    if(c>=95)return'⛈'; return'⛅';
+  }
   function renderWx(){
     var host=document.getElementById('hourly'); if(!host)return;
     var nowH=new Date().getHours(); host.innerHTML='';
+    var rs=[];
     for(var H=7;H<=22;H++){
-      var p=RAIN[H]||0;
-      var e=p>=60?'🌧':p>=30?'🌦':(H>=20?'🌙':H>=18?'☁':H<=8?'🌤':(H>=11&&H<=16?'☀':'⛅'));
-      var t=Math.round(63+15*Math.sin((H-6)/17*Math.PI));
+      var t,p,e;
+      if(WX&&WX.byHour[H]){ t=Math.round(WX.byHour[H].t); p=WX.byHour[H].p||0; e=wcIcon(WX.byHour[H].c,H); }
+      else { p=RAIN[H]||0; e=p>=60?'🌧':p>=30?'🌦':(H>=20?'🌙':H>=18?'☁':H<=8?'🌤':(H>=11&&H<=16?'☀':'⛅')); t=Math.round(63+15*Math.sin((H-6)/17*Math.PI)); }
+      if(p>=40)rs.push(H);
       var c=document.createElement('div'); c.className='hcell'+(p>=40?' rainy':'')+(H===nowH?' now':'');
       c.innerHTML='<span class="hh">'+(H===nowH?'Now':hLab(H))+'</span><span class="he">'+e+'</span><b>'+t+'°</b><span class="hp">'+(p>0?p+'%':'')+'</span>';
       host.appendChild(c);
     }
-    var rs=[]; for(var k in RAIN){if(RAIN[k]>=40)rs.push(+k);} rs.sort(function(a,b){return a-b;});
+    rs.sort(function(a,b){return a-b;});
     var rl=document.getElementById('rainline');
     if(rs.length){rl.className='rainline';rl.textContent='🌧 Rain likely '+hFull(rs[0])+'–'+hFull(rs[rs.length-1]+1);}
     else{rl.className='rainline dry';rl.textContent='☀ No rain expected today';}
     var cur=host.querySelector('.hcell.now'); if(cur&&cur.scrollIntoView){try{cur.scrollIntoView({inline:'center',block:'nearest'});}catch(e){}}
+  }
+  function fetchWeather(){
+    var url='https://api.open-meteo.com/v1/forecast?latitude=28.14&longitude=-82.46'
+      +'&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min'
+      +'&hourly=temperature_2m,precipitation_probability,weather_code'
+      +'&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=2';
+    fetch(url).then(function(r){return r.json();}).then(function(d){
+      if(!d||!d.current)return;
+      var today=(d.current.time||'').slice(0,10);
+      var byHour={};
+      if(d.hourly&&d.hourly.time){
+        for(var i=0;i<d.hourly.time.length;i++){
+          var ts=d.hourly.time[i];
+          if(ts.slice(0,10)!==today)continue;
+          var H=parseInt(ts.slice(11,13),10);
+          byHour[H]={t:d.hourly.temperature_2m[i],p:d.hourly.precipitation_probability[i],c:d.hourly.weather_code[i]};
+        }
+      }
+      WX={cur:d.current.temperature_2m,code:d.current.weather_code,
+          hi:(d.daily&&d.daily.temperature_2m_max)?d.daily.temperature_2m_max[0]:null,
+          lo:(d.daily&&d.daily.temperature_2m_min)?d.daily.temperature_2m_min[0]:null,
+          byHour:byHour};
+      var nowH=new Date().getHours();
+      var icoEl=document.querySelector('.wx .ico'), tEl=document.querySelector('.wx .temp'), condEl=document.querySelector('.wx .cond');
+      if(icoEl)icoEl.textContent=wcIcon(WX.code,nowH);
+      if(tEl)tEl.textContent=Math.round(WX.cur)+'°';
+      if(condEl)condEl.innerHTML=wcText(WX.code)+(WX.hi!=null?' · <b>H '+Math.round(WX.hi)+'°</b> <span class="lo">L '+Math.round(WX.lo)+'°</span>':'');
+      renderWx();
+    }).catch(function(e){});
   }
   var THEMES=[
     {id:'aurora',name:'Purple Aurora',prev:'linear-gradient(135deg,#160f2e,#b45cff,#ff5aa8)'},
@@ -640,6 +686,7 @@
   document.getElementById('themepick').addEventListener('click',function(e){if(e.target===this)this.classList.remove('show');});
 
   tick(); setInterval(tick,1000); paintAlarm(); renderSchool(); renderWx();
+  fetchWeather(); setInterval(fetchWeather, 15*60*1000);
 </script>
 </body>
 </html>
