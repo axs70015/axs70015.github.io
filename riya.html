@@ -14,7 +14,7 @@
   :root{
     --grad:linear-gradient(120deg,#b45cff,#ff5aa8);
     --ink:#e9b6ff; --ink2:#c9a7ff;
-    --radius:24px; --clock:17vh;
+    --radius:24px; --clock:min(17vh,20vw);
     --tile:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));
     --tileborder:rgba(255,255,255,.10); --blur:blur(16px);
     --font:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif;
@@ -93,6 +93,8 @@
   .modal input[type=time]{font-size:2.4vh;font-family:inherit;color:#fff;background:rgba(255,255,255,.08);
     border:1px solid rgba(255,255,255,.14);border-radius:13px;padding:1vh 1.1vw;color-scheme:dark}
   .modal .go{align-self:stretch;text-align:center;margin-top:1vh}
+  #alset select{font:inherit;font-size:2vh;color:#fff;background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.14);border-radius:13px;padding:1vh 1.1vw;color-scheme:dark;cursor:pointer}
   #alset .card{width:min(54vw,660px)}
   #alset .divln{width:100%;height:1px;background:rgba(255,255,255,.1);margin:.4vh 0}
   .fld{display:flex;align-items:center;justify-content:space-between;gap:1vw;width:100%}
@@ -244,7 +246,7 @@
     --page:radial-gradient(1000px 650px at 80% -10%, rgba(20,200,140,.26), transparent 58%),linear-gradient(160deg,#0c1f18 0%,#0a1512 60%,#05100b 100%);
     --aura:radial-gradient(40% 40% at 30% 30%, rgba(30,220,150,.18), transparent 70%)}
 
-  body[data-theme="galaxy"]{--grad:linear-gradient(120deg,#6d28d9,#db2777);--ink:#c7b3ff;--ink2:#d6a8ff;--radius:22px;--clock:19vh;
+  body[data-theme="galaxy"]{--grad:linear-gradient(120deg,#6d28d9,#db2777);--ink:#c7b3ff;--ink2:#d6a8ff;--radius:22px;--clock:min(19vh,21vw);
     --page:radial-gradient(1100px 700px at 80% -10%, rgba(120,60,220,.40), transparent 58%),radial-gradient(900px 600px at 10% 110%, rgba(220,40,150,.28), transparent 55%),linear-gradient(160deg,#120a2e 0%,#0a0620 55%,#04030c 100%);
     --aura:radial-gradient(38% 38% at 26% 28%, rgba(150,80,255,.28), transparent 70%),radial-gradient(44% 44% at 78% 70%, rgba(230,60,170,.22), transparent 70%)}
 
@@ -332,6 +334,15 @@
       </div></div>
     <div class="fld"><div class="fld-l">💡 Wake-up lights</div>
       <div class="sw on" id="lsw" role="switch" aria-checked="true" tabindex="0" aria-label="Wake-up lights"></div></div>
+    <div class="fld"><div class="fld-l">🎵 Wake to</div>
+      <select id="wakesel" aria-label="Wake to sound">
+        <option value="beep" selected>Beep</option>
+        <option value="Pop">Pop music</option>
+        <option value="Bollywood">Bollywood</option>
+        <option value="Lo-fi">Lo-fi</option>
+        <option value="Classical">Classical</option>
+        <option value="Disney">Disney</option>
+      </select></div>
     <div class="fld"><div class="fld-l">Alarm on</div>
       <div class="sw on" id="asw" role="switch" aria-checked="true" tabindex="0" aria-label="Alarm on or off"></div></div>
     <div class="actions">
@@ -381,7 +392,7 @@
 
 <script>
   var NAME="Riya";
-  var alarmOn=true, alarmHH=6, alarmMM=45, repeat='mf', lightsOn=true, firedKey="", audio=null, beepTimer=null;
+  var alarmOn=true, alarmHH=6, alarmMM=45, repeat='mf', lightsOn=true, firedKey="", audio=null, beepTimer=null, wakeSound='beep', melodyIdx=0;
 
   function two(n){return String(n).padStart(2,'0');}
   function fmt(h,m){var ap=h>=12?'PM':'AM';var h12=h%12||12;return{hm:h12+':'+two(m),ap:ap};}
@@ -431,15 +442,29 @@
     o.type='sine'; o.frequency.value=880; o.connect(g); g.connect(audio.destination);
     g.gain.setValueAtTime(0,audio.currentTime); g.gain.linearRampToValueAtTime(.5,audio.currentTime+.05);
     g.gain.linearRampToValueAtTime(0,audio.currentTime+.4); o.start(); o.stop(audio.currentTime+.42); }
+  var MELODIES={
+    "Pop":[523,659,784,880,784,659], "Bollywood":[587,659,698,784,698,659,587],
+    "Lo-fi":[440,392,349,392,440,523], "Classical":[523,587,659,698,784,880],
+    "Disney":[659,784,880,1047,880,784] };
+  function note(f,dur){ if(!audio)return; var o=audio.createOscillator(),g=audio.createGain();
+    o.type='triangle'; o.frequency.value=f; o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(0,audio.currentTime); g.gain.linearRampToValueAtTime(.32,audio.currentTime+.04);
+    g.gain.linearRampToValueAtTime(0,audio.currentTime+dur); o.start(); o.stop(audio.currentTime+dur+.03); }
+  function melody(){ var seq=MELODIES[wakeSound]||MELODIES["Pop"]; note(seq[melodyIdx%seq.length],.5); melodyIdx++; }
 
   function wakeRoom(){
     document.querySelectorAll('.room .sw').forEach(function(sw){ sw.classList.add('on'); sw.setAttribute('aria-checked','true'); });
     setFan(2);
   }
   function ringOn(msg){
-    document.getElementById('ringmsg').textContent=msg||'Good morning!';
+    var m=msg||'Good morning!';
+    if(wakeSound!=='beep') m+='  ·  ♫ '+wakeSound;
+    document.getElementById('ringmsg').textContent=m;
     document.getElementById('ring').classList.add('show');
-    ensureAudio(); beep(); beepTimer=setInterval(beep,900); if(lightsOn) wakeRoom();
+    ensureAudio();
+    if(wakeSound==='beep'){ beep(); beepTimer=setInterval(beep,900); }
+    else { melodyIdx=0; melody(); beepTimer=setInterval(melody,560); }
+    if(lightsOn) wakeRoom();
   }
   function ringOff(){
     document.getElementById('ring').classList.remove('show');
@@ -462,6 +487,7 @@
   document.querySelectorAll('#repseg .sg').forEach(function(b){b.addEventListener('click',function(){repeat=b.dataset.r;alarmOn=true;firedKey="";paintAlarm();});});
   document.getElementById('lsw').addEventListener('click',function(){lightsOn=!lightsOn;paintAlarm();});
   document.getElementById('lsw').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();lightsOn=!lightsOn;paintAlarm();}});
+  document.getElementById('wakesel').addEventListener('change',function(){ensureAudio();wakeSound=this.value;});
 
   document.querySelectorAll('.room .sw').forEach(function(sw){
     function t(){var on=sw.classList.toggle('on'); sw.setAttribute('aria-checked',on);}
